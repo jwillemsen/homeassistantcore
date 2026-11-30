@@ -1,9 +1,11 @@
 """Shared fixtures for the Daikin Onecta integration tests."""
 
 import time
+from typing import Any
 from unittest.mock import AsyncMock
 
-from daikin_onecta import get_account_id
+from daikin_onecta import Site, get_account_id
+from daikin_onecta.client import OnectaClient
 from daikin_onecta.models import GatewayDevice
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
@@ -19,6 +21,10 @@ class MockOnectaClient:
         """Initialize the mock client and its recorded calls."""
         self.patch_characteristic = AsyncMock()
         self.get_gateway_devices = AsyncMock()
+        self.get_sites = AsyncMock()
+        self.post_management_point = AsyncMock()
+        self.put_management_point = AsyncMock()
+        self.install_firmware = AsyncMock()
 
 
 @pytest.fixture
@@ -46,6 +52,39 @@ def mock_onecta_client(monkeypatch: pytest.MonkeyPatch) -> MockOnectaClient:
     async def mock_get_gateway_devices(_client: object) -> list[GatewayDevice]:
         return await mock_client.get_gateway_devices()
 
+    async def mock_get_sites(_client: object) -> list[Site]:
+        return await mock_client.get_sites()
+
+    async def mock_post_management_point(
+        _client: object,
+        gateway_id: str,
+        management_point_id: str,
+        resource: str,
+        value: object,
+    ) -> object:
+        return await mock_client.post_management_point(
+            gateway_id, management_point_id, resource, value
+        )
+
+    async def mock_put_management_point(
+        _client: object,
+        gateway_id: str,
+        management_point_id: str,
+        resource: str,
+        value: Any = None,
+    ) -> Any:
+        return await mock_client.put_management_point(
+            gateway_id, management_point_id, resource, value
+        )
+
+    async def mock_install_firmware(
+        _client: object,
+        gateway_id: str,
+        management_point_id: str,
+        firmware_id: str,
+    ) -> None:
+        await mock_client.install_firmware(gateway_id, management_point_id, firmware_id)
+
     monkeypatch.setattr(
         "homeassistant.components.daikin_onecta.coordinator.OnectaClient.patch_characteristic",
         mock_patch_characteristic,
@@ -53,6 +92,19 @@ def mock_onecta_client(monkeypatch: pytest.MonkeyPatch) -> MockOnectaClient:
     monkeypatch.setattr(
         "homeassistant.components.daikin_onecta.coordinator.OnectaClient.get_gateway_devices",
         mock_get_gateway_devices,
+    )
+    monkeypatch.setattr(OnectaClient, "get_sites", mock_get_sites)
+    monkeypatch.setattr(
+        "homeassistant.components.daikin_onecta.coordinator.OnectaClient.post_management_point",
+        mock_post_management_point,
+    )
+    monkeypatch.setattr(
+        "homeassistant.components.daikin_onecta.coordinator.OnectaClient.put_management_point",
+        mock_put_management_point,
+    )
+    monkeypatch.setattr(
+        "homeassistant.components.daikin_onecta.coordinator.OnectaClient.install_firmware",
+        mock_install_firmware,
     )
     return mock_client
 
